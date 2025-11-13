@@ -733,7 +733,7 @@ void ValidatorSessionImpl::try_approve_block(const SentBlock *block) {
     if (!ensure_candidate_unique(block->get_src_idx(), cur_round_, SentBlock::get_block_id(block))) {
       return;
     }
-    auto T = td::Timestamp::at(round_started_at_.at() + description().get_delay(description().get_node_priority(block->get_src_idx(), cur_round_)) +
+    auto T = td::Timestamp::at(round_started_at_.at() + description().get_delay(block->get_src_idx()) +
                                REQUEST_BROADCAST_P2P_DELAY);
     auto it = blocks_.find(block_id);
 
@@ -809,6 +809,11 @@ void ValidatorSessionImpl::try_approve_block(const SentBlock *block) {
         }
       }
     } else {
+      auto now = td::Timestamp::now();
+      auto wait_seconds = T.at() - now.at();
+      LOG(VALIDATOR_SESSION_INFO)
+          << this << ": scheduling candidate fetch retry for " << block_id << " in "
+          << std::max<double>(wait_seconds, 0.0) << " seconds (round " << cur_round_ << ")";
       alarm_timestamp().relax(T);
     }
   } else {
