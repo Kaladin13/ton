@@ -733,7 +733,7 @@ void ValidatorSessionImpl::try_approve_block(const SentBlock *block) {
     if (!ensure_candidate_unique(block->get_src_idx(), cur_round_, SentBlock::get_block_id(block))) {
       return;
     }
-    auto T = td::Timestamp::at(round_started_at_.at() + description().get_delay(block->get_src_idx()) +
+    auto T = td::Timestamp::at(round_started_at_.at() + description().get_delay(description().get_node_priority(block->get_src_idx(), cur_round_)) +
                                REQUEST_BROADCAST_P2P_DELAY);
     auto it = blocks_.find(block_id);
 
