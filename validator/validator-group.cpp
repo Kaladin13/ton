@@ -17,6 +17,8 @@
     Copyright 2017-2020 Telegram Systems LLP
 */
 #include "validator-group.hpp"
+#include "auto/tl/ton_api.h"
+#include "ton/ton-tl.hpp"
 #include "fabric.h"
 #include "full-node-master.hpp"
 #include "ton/ton-io.hpp"
@@ -696,6 +698,24 @@ void ValidatorGroup::get_validator_group_info_for_litequery(
         td::actor::send_closure(SelfId, &ValidatorGroup::get_validator_group_info_for_litequery_cont, round,
                                 std::move(result), std::move(promise));
       });
+}
+
+void ValidatorGroup::download_candidate_for_console(
+    td::uint32 round, PublicKeyHash src, validatorsession::ValidatorSessionRootHash root_hash,
+    validatorsession::ValidatorSessionFileHash file_hash,
+    validatorsession::ValidatorSessionCollatedDataFileHash collated_data_hash,
+    td::Promise<td::BufferSlice> promise) {
+  if (session_.empty()) {
+    promise.set_error(td::Status::Error(ton::ErrorCode::notready, "not started"));
+    return;
+  }
+  auto candidate_id = ton::create_tl_object<ton::ton_api::validatorSession_candidateId>(
+      src.bits256_value(), root_hash, file_hash, collated_data_hash);
+  auto query = ton::create_tl_object<ton::ton_api::validatorSession_downloadCandidate>(
+      static_cast<td::int32>(round), std::move(candidate_id));
+  auto data = ton::serialize_tl_object(std::move(query), true);
+  td::actor::send_closure(session_, &validatorsession::ValidatorSession::process_query, local_id_, std::move(data),
+                          std::move(promise));
 }
 
 void ValidatorGroup::get_validator_group_info_for_litequery_cont(

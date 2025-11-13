@@ -242,7 +242,7 @@ class ValidatorSessionImpl : public ValidatorSession {
                                      td::BufferSlice data, td::BufferSlice collated_data,
                                      ValidatorSessionCandidateId prev_candidate_id);
   void process_message(PublicKeyHash src, td::BufferSlice data);
-  void process_query(PublicKeyHash src, td::BufferSlice data, td::Promise<td::BufferSlice> promise);
+  void process_query(PublicKeyHash src, td::BufferSlice data, td::Promise<td::BufferSlice> promise) override;
 
   void try_approve_block(const SentBlock *block);
 

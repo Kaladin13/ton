@@ -113,6 +113,8 @@ class ValidatorSession : public td::actor::Actor {
       td::uint32 cur_round,
       td::Promise<std::vector<tl_object_ptr<lite_api::liteServer_nonfinal_candidateInfo>>> promise) = 0;
   virtual void set_catchain_max_block_delay(double delay, double delay_slow) = 0;
+  virtual void process_query(PublicKeyHash src, td::BufferSlice data,
+                             td::Promise<td::BufferSlice> promise) = 0;
 
   static td::actor::ActorOwn<ValidatorSession> create(
       catchain::CatChainSessionId session_id, ValidatorSessionOptions opts, PublicKeyHash local_id,

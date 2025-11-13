@@ -43,6 +43,7 @@
 #include "ton/ton-types.h"
 #include "ton/ton-tl.hpp"
 #include "ton/ton-io.hpp"
+#include "validator-session/validator-session-types.h"
 
 #include "common/errorlog.h"
 
@@ -5075,6 +5076,31 @@ void ValidatorEngine::run_control_query(ton::ton_api::engine_validator_showShard
   } else {
     promise.set_value(create_control_query_error(td::Status::Error("shard block verifier config is empty")));
   }
+}
+
+void ValidatorEngine::run_control_query(ton::ton_api::validatorSession_downloadCandidate &query, td::BufferSlice data,
+                                        ton::PublicKeyHash src, td::uint32 perm,
+                                        td::Promise<td::BufferSlice> promise) {
+  if (!(perm & ValidatorEnginePermissions::vep_modify)) {
+    promise.set_value(create_control_query_error(td::Status::Error(ton::ErrorCode::error, "not authorized")));
+    return;
+  }
+  if (!started_) {
+    promise.set_value(create_control_query_error(td::Status::Error(ton::ErrorCode::notready, "not started")));
+    return;
+  }
+  if (validator_manager_.empty()) {
+    promise.set_value(create_control_query_error(td::Status::Error(ton::ErrorCode::notready, "validator manager down")));
+    return;
+  }
+  auto round = static_cast<td::uint32>(query.round_);
+  ton::PublicKeyHash candidate_src{query.id_->src_};
+  ton::validatorsession::ValidatorSessionRootHash root_hash{query.id_->root_hash_};
+  ton::validatorsession::ValidatorSessionFileHash file_hash{query.id_->file_hash_};
+  ton::validatorsession::ValidatorSessionCollatedDataFileHash collated_hash{query.id_->collated_data_file_hash_};
+
+  td::actor::send_closure(validator_manager_, &ton::validator::ValidatorManagerInterface::download_candidate_for_console,
+                          round, candidate_src, root_hash, file_hash, collated_hash, std::move(promise));
 }
 
 void ValidatorEngine::process_control_query(td::uint16 port, ton::adnl::AdnlNodeIdShort src,

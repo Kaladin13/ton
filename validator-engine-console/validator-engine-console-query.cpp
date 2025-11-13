@@ -1866,6 +1866,32 @@ td::Status GetCollationManagerStatsQuery::receive(td::BufferSlice data) {
   return td::Status::OK();
 }
 
+td::Status DownloadCandidateQuery::run() {
+  TRY_RESULT_ASSIGN(round_, tokenizer_.get_token<td::uint32>());
+  TRY_RESULT_ASSIGN(src_, tokenizer_.get_token<ton::PublicKeyHash>());
+  TRY_RESULT_ASSIGN(root_hash_, tokenizer_.get_token<td::Bits256>());
+  TRY_RESULT_ASSIGN(file_hash_, tokenizer_.get_token<td::Bits256>());
+  TRY_RESULT_ASSIGN(collated_hash_, tokenizer_.get_token<td::Bits256>());
+  TRY_RESULT_ASSIGN(output_file_, tokenizer_.get_token<std::string>());
+  TRY_STATUS(tokenizer_.check_endl());
+  return td::Status::OK();
+}
+
+td::Status DownloadCandidateQuery::send() {
+  auto candidate_id = ton::create_tl_object<ton::ton_api::validatorSession_candidateId>(
+      src_.bits256_value(), root_hash_, file_hash_, collated_hash_);
+  auto query = ton::create_serialize_tl_object<ton::ton_api::validatorSession_downloadCandidate>(
+      static_cast<td::int32>(round_), std::move(candidate_id));
+  td::actor::send_closure(console_, &ValidatorEngineConsole::envelope_send_query, std::move(query), create_promise());
+  return td::Status::OK();
+}
+
+td::Status DownloadCandidateQuery::receive(td::BufferSlice data) {
+  TRY_STATUS(td::write_file(output_file_, data.as_slice()));
+  td::TerminalIO::out() << "candidate saved to " << output_file_ << " (" << data.size() << " bytes)\n";
+  return td::Status::OK();
+}
+
 td::Status SignOverlayMemberCertificateQuery::run() {
   TRY_RESULT_ASSIGN(key_hash_, tokenizer_.get_token<td::Bits256>());
   TRY_RESULT_ASSIGN(adnl_id_, tokenizer_.get_token<td::Bits256>());

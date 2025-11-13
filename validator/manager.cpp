@@ -1246,6 +1246,87 @@ void ValidatorManagerImpl::get_block_candidate_from_db(PublicKey source, BlockId
   td::actor::send_closure(db_, &Db::get_block_candidate, source, id, collated_data_file_hash, std::move(promise));
 }
 
+void ValidatorManagerImpl::download_candidate_for_console(
+    td::uint32 round, PublicKeyHash src, validatorsession::ValidatorSessionRootHash root_hash,
+    validatorsession::ValidatorSessionFileHash file_hash,
+    validatorsession::ValidatorSessionCollatedDataFileHash collated_data_hash,
+    td::Promise<td::BufferSlice> promise) {
+  std::vector<td::actor::ActorId<ValidatorGroup>> groups;
+  groups.reserve(validator_groups_.size() + next_validator_groups_.size());
+  for (auto &entry : validator_groups_) {
+    if (!entry.second.actor.empty()) {
+      groups.push_back(entry.second.actor.get());
+    }
+  }
+  for (auto &entry : next_validator_groups_) {
+    if (!entry.second.actor.empty()) {
+      groups.push_back(entry.second.actor.get());
+    }
+  }
+  if (groups.empty()) {
+    promise.set_error(td::Status::Error(ton::ErrorCode::notready, "no validator groups active"));
+    return;
+  }
+
+  struct DownloadCtx : public std::enable_shared_from_this<DownloadCtx> {
+    std::vector<td::actor::ActorId<ValidatorGroup>> groups;
+    size_t index = 0;
+    td::uint32 round = 0;
+    PublicKeyHash src;
+    validatorsession::ValidatorSessionRootHash root_hash;
+    validatorsession::ValidatorSessionFileHash file_hash;
+    validatorsession::ValidatorSessionCollatedDataFileHash collated_data_hash;
+    td::Promise<td::BufferSlice> promise;
+
+    DownloadCtx(std::vector<td::actor::ActorId<ValidatorGroup>> groups, td::uint32 round, PublicKeyHash src,
+                validatorsession::ValidatorSessionRootHash root_hash,
+                validatorsession::ValidatorSessionFileHash file_hash,
+                validatorsession::ValidatorSessionCollatedDataFileHash collated_data_hash,
+                td::Promise<td::BufferSlice> promise)
+        : groups(std::move(groups))
+        , round(round)
+        , src(src)
+        , root_hash(root_hash)
+        , file_hash(file_hash)
+        , collated_data_hash(collated_data_hash)
+        , promise(std::move(promise)) {
+    }
+
+    void run() {
+      try_next();
+    }
+
+    void try_next() {
+      if (index >= groups.size()) {
+        promise.set_error(td::Status::Error(ton::ErrorCode::notready, "candidate is not available"));
+        return;
+      }
+      auto P = td::PromiseCreator::lambda([
+                                             self = shared_from_this()
+                                           ](td::Result<td::BufferSlice> R) mutable {
+        if (R.is_ok()) {
+          self->promise.set_result(R.move_as_ok());
+          return;
+        }
+        auto error = R.move_as_error();
+        auto code = error.code();
+        if (code == ton::ErrorCode::notready || code == ton::ErrorCode::timeout || code == ton::ErrorCode::cancelled) {
+          self->index++;
+          self->try_next();
+        } else {
+          self->promise.set_error(std::move(error));
+        }
+      });
+      td::actor::send_closure(groups[index], &ValidatorGroup::download_candidate_for_console, round, src, root_hash,
+                              file_hash, collated_data_hash, std::move(P));
+    }
+  };
+
+  auto ctx = std::make_shared<DownloadCtx>(std::move(groups), round, src, root_hash, file_hash, collated_data_hash,
+                                           std::move(promise));
+  ctx->run();
+}
+
 void ValidatorManagerImpl::get_candidate_data_by_block_id_from_db(BlockIdExt id, td::Promise<td::BufferSlice> promise) {
   if (auto cached = cached_block_data_.get_if_exists(id, false)) {
     promise.set_result(cached->clone());

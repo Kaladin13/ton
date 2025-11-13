@@ -39,6 +39,7 @@
 #include "catchain/catchain-types.h"
 #include "interfaces/out-msg-queue-proof.h"
 #include "interfaces/external-message.h"
+#include "validator-session/validator-session.h"
 
 namespace ton {
 
@@ -309,6 +310,11 @@ class ValidatorManagerInterface : public td::actor::Actor {
   virtual void get_block_data_from_db_short(BlockIdExt block_id, td::Promise<td::Ref<BlockData>> promise) = 0;
   virtual void get_block_candidate_from_db(PublicKey source, BlockIdExt id, FileHash collated_data_file_hash,
                                            td::Promise<BlockCandidate> promise) = 0;
+  virtual void download_candidate_for_console(td::uint32 round, PublicKeyHash src,
+                                              validatorsession::ValidatorSessionRootHash root_hash,
+                                              validatorsession::ValidatorSessionFileHash file_hash,
+                                              validatorsession::ValidatorSessionCollatedDataFileHash collated_data_hash,
+                                              td::Promise<td::BufferSlice> promise) = 0;
   virtual void get_candidate_data_by_block_id_from_db(BlockIdExt id, td::Promise<td::BufferSlice> promise) = 0;
   virtual void get_shard_state_from_db(ConstBlockHandle handle, td::Promise<td::Ref<ShardState>> promise) = 0;
   virtual void get_shard_state_from_db_short(BlockIdExt block_id, td::Promise<td::Ref<ShardState>> promise) = 0;

@@ -369,6 +369,12 @@ class ValidatorManager : public ValidatorManagerInterface {
       td::optional<ShardIdFull> shard,
       td::Promise<tl_object_ptr<lite_api::liteServer_nonfinal_validatorGroups>> promise) = 0;
 
+  virtual void download_candidate_for_console(
+    td::uint32 round, PublicKeyHash src, validatorsession::ValidatorSessionRootHash root_hash,
+    validatorsession::ValidatorSessionFileHash file_hash,
+    validatorsession::ValidatorSessionCollatedDataFileHash collated_data_hash,
+    td::Promise<td::BufferSlice> promise) = 0;
+
   virtual void add_lite_query_stats(int lite_query_id, bool success) {
   }
 

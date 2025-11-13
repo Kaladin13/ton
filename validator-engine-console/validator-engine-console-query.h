@@ -1690,7 +1690,7 @@ class ImportFastSyncMemberCertificateQuery : public Query {
     return "import-fast-sync-member-certificate";
   }
   static std::string get_help() {
-    return "import-fast-sync-membe-rcertificate <adnl_id> <filename>\timport member certificate for fast sync overlay "
+    return "import-fast-sync-member-certificate <adnl_id> <filename>\timport member certificate for fast sync overlay "
            "for <adnl_id> (hex) from <filename>";
   }
   std::string name() const override {
@@ -1700,6 +1700,34 @@ class ImportFastSyncMemberCertificateQuery : public Query {
  private:
   td::Bits256 adnl_id_;
   std::string file_name_;
+};
+
+class DownloadCandidateQuery : public Query {
+ public:
+  DownloadCandidateQuery(td::actor::ActorId<ValidatorEngineConsole> console, Tokenizer tokenizer)
+      : Query(console, std::move(tokenizer)) {
+  }
+  td::Status run() override;
+  td::Status send() override;
+  td::Status receive(td::BufferSlice R) override;
+  static std::string get_name() {
+    return "download-candidate";
+  }
+  static std::string get_help() {
+    return "download-candidate <round> <src-key-hash> <root-hash> <file-hash> <collated-hash> <output-file>\t"
+           "downloads validator session candidate";
+  }
+  std::string name() const override {
+    return get_name();
+  }
+
+ private:
+  td::uint32 round_ = 0;
+  ton::PublicKeyHash src_;
+  td::Bits256 root_hash_;
+  td::Bits256 file_hash_;
+  td::Bits256 collated_hash_;
+  std::string output_file_;
 };
 
 class AddFastSyncOverlayClientQuery : public Query {

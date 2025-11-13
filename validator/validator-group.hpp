@@ -76,6 +76,12 @@ class ValidatorGroup : public td::actor::Actor {
   void get_validator_group_info_for_litequery(
       td::Promise<tl_object_ptr<lite_api::liteServer_nonfinal_validatorGroupInfo>> promise);
 
+  void download_candidate_for_console(td::uint32 round, PublicKeyHash src,
+                                      validatorsession::ValidatorSessionRootHash root_hash,
+                                      validatorsession::ValidatorSessionFileHash file_hash,
+                                      validatorsession::ValidatorSessionCollatedDataFileHash collated_data_hash,
+                                      td::Promise<td::BufferSlice> promise);
+
   void update_options(td::Ref<ValidatorManagerOptions> opts, bool apply_blocks) {
     opts_ = std::move(opts);
     monitoring_shard_ = apply_blocks;
